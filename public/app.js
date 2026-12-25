@@ -28,7 +28,10 @@ function match(id){const m=D.matches.find(x=>x.id===id);if(!m)return 'Match not 
 const article=n=>`<a class="card" href="#article/${n.id}"><img class="cover" src="/img/${n.img}.svg" alt="Illustration for ${n.cat}"><small>${n.cat}, ${n.at}</small><br><b>${n.h}</b></a>`;
 const person=p=>`<a class="card" href="#player/${D.players.indexOf(p)}"><img class="avatar" src="/img/p${D.players.indexOf(p)}.jpg" onerror="this.onerror=null;this.src=this.src.replace('.jpg','.svg')" alt=""> <b>${p.n}</b><br><small>${p.role}, ${T(p.team)}</small></a>`;
 const points=()=>tbl(['Team','P','W','L','Pts','NRR'],D.table.map(r=>[`<a href="#team/${r[0]}">${T(r[0])}</a>`,...r.slice(1)]));
+const getUser=()=>{try{return localStorage.getItem('user')||''}catch{return ''}};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const views={
+ login:()=>getUser()?`<div class="card"><h2>Hello, ${esc(getUser())}</h2><button id="logout">Log out</button></div>`:`<div class="card"><h2>Login</h2><p><input id="name" maxlength="30" placeholder="Your name" aria-label="Your name"> <button id="login">Log in</button></p><small>Demo login: no password. Your name is saved only in this browser.</small></div>`,
  home:()=>`<h2>Live and upcoming</h2><div class="scroll">${[...D.matches].sort((a,b)=>saved.fav.includes(b.id)-saved.fav.includes(a.id)).map(card).join('')}</div><h2>News</h2>${D.news.map(article).join('')}<h2>Players</h2>${D.players.map(person).join('')}`,
  matches:()=>tabs(['all','live','upcoming','recent','international','domestic','league','women'].map(c=>[c,c[0].toUpperCase()+c.slice(1)]),cat,'cat')
   +(D.matches.filter(m=>cat==='all'||(cat==='live'?m.status==='live':cat==='recent'?m.status==='done':m.cat.includes(cat))).map(card).join('')||'No matches here yet. Try another tab.'),
@@ -45,10 +48,12 @@ const views={
 function results(){if(!q)return '<p>Type to search.</p>';const has=s=>s.toLowerCase().includes(q.toLowerCase());
  const teams=Object.entries(D.teams).filter(([,t])=>has(t.name)).map(([c,t])=>`<a class="card" href="#team/${c}">${t.name}</a>`);
  return [...teams,...D.players.filter(p=>has(p.n)).map(person),...D.matches.filter(m=>has(`${m.series} ${m.venue} ${T(m.a)} ${T(m.b)}`)).map(card),...D.news.filter(n=>has(n.h)).map(article)].join('')||'<p>No results. Try a shorter name.</p>';}
-function render(){if(!D)return;const [v,id]=(location.hash.slice(1)||'home').split('/');$('#app').innerHTML=(views[v]||views.home)(id);
+function render(){$('#who').textContent=getUser()||'Login';if(!D)return;const [v,id]=(location.hash.slice(1)||'home').split('/');$('#app').innerHTML=(views[v]||views.home)(id);
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));
  const box=$('#q');if(box){box.value=q;box.oninput=()=>{q=box.value;$('#res').innerHTML=results();};}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;
+ if(b.id==='login'){const n=$('#name').value.trim();if(!n)return;try{localStorage.setItem('user',n)}catch{}}
+ if(b.id==='logout'){try{localStorage.removeItem('user')}catch{}}
  if(b.id==='theme'){const on=document.body.classList.toggle('dark');try{localStorage.setItem('dark',on?1:'')}catch{}return;}
  if(s.tab)tab=s.tab;if(s.cat)cat=s.cat;
  if(s.save){const l=saved[s.save],i=l.indexOf(s.id);i<0?l.push(s.id):l.splice(i,1);try{localStorage.setItem(s.save,JSON.stringify(l))}catch{}}
@@ -56,4 +61,4 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 document.addEventListener('change',e=>{if(e.target.dataset.cmp){cmp[e.target.dataset.cmp]=+e.target.value;render();}});
 addEventListener('hashchange',render);
 try{if(localStorage.getItem('dark'))document.body.classList.add('dark')}catch{}
-new EventSource('/api/live').onmessage=e=>{D=JSON.parse(e.data);const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;render();};
+new EventSource('/api/live').onmessage=e=>{const first=!D;D=JSON.parse(e.data);if(!first&&location.hash==='#login')return;const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;render();};
